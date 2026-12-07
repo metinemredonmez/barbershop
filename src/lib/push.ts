@@ -12,12 +12,14 @@
 import { createHmac } from "node:crypto";
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
+import { barberName } from "@/lib/barbers";
 
 export const ONESIGNAL_APP_ID =
   process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID ||
   "fc33c671-fc2e-42cc-a313-29abcc5cbe22";
 
 type AppointmentForPush = {
+  barber: string;
   customerName: string;
   phone: string;
   date: Date | string;
@@ -102,7 +104,7 @@ function fmtDate(d: Date | string) {
 export async function pushNewAppointment(appt: AppointmentForPush) {
   const brand = process.env.NEXT_PUBLIC_BARBER_BRAND || "Berber";
   return sendPush({
-    title: `${brand} — Yeni Randevu`,
+    title: `${brand} — Yeni Randevu · ${barberName(appt.barber)}`,
     message: `${appt.customerName} · ${appt.service.name} · ${fmtDate(appt.date)} · ${appt.phone}`,
     url: process.env.NEXT_PUBLIC_SITE_URL
       ? `${process.env.NEXT_PUBLIC_SITE_URL}/admin`

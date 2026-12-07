@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Loader2,
   Sparkles,
+  Scissors,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,6 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn, formatPrice } from "@/lib/utils";
+import { BARBERS, getBarber, parseBarberId, type BarberId } from "@/lib/barbers";
 
 type Service = {
   id: string;
@@ -37,19 +39,34 @@ type Service = {
 };
 
 const STEPS = [
-  { id: 1, label: "Hizmet" },
-  { id: 2, label: "Tarih & Saat" },
-  { id: 3, label: "Bilgilerin" },
-  { id: 4, label: "Onay" },
+  { id: 1, label: "Berber" },
+  { id: 2, label: "Hizmet" },
+  { id: 3, label: "Tarih & Saat" },
+  { id: 4, label: "Bilgilerin" },
+  { id: 5, label: "Onay" },
 ];
+const LAST_STEP = STEPS.length;
+
+// #randevu → berber seçimiyle açılır; #randevu-eren / #randevu-ogulcan →
+// o berber seçili olarak açılır (berbere özel paylaşılabilir bağlantı).
+function bookingHash(hash: string): { open: boolean; barber: BarberId | null } {
+  if (hash === "#randevu") return { open: true, barber: null };
+  const m = /^#randevu-([a-z]+)$/.exec(hash);
+  const barber = m ? parseBarberId(m[1]) : null;
+  return { open: !!barber, barber };
+}
 
 export function Booking({ services }: { services: Service[] }) {
   const [open, setOpen] = useState(false);
+  const [initialBarber, setInitialBarber] = useState<BarberId | null>(null);
 
-  // Open dialog when URL hash is #randevu
+  // Open dialog when URL hash is #randevu or #randevu-<berber>
   useEffect(() => {
     const checkHash = () => {
-      if (typeof window !== "undefined" && window.location.hash === "#randevu") {
+      if (typeof window === "undefined") return;
+      const h = bookingHash(window.location.hash);
+      if (h.open) {
+        setInitialBarber(h.barber);
         setOpen(true);
       }
     };
@@ -60,7 +77,11 @@ export function Booking({ services }: { services: Service[] }) {
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
-    if (!next && typeof window !== "undefined" && window.location.hash === "#randevu") {
+    if (
+      !next &&
+      typeof window !== "undefined" &&
+      bookingHash(window.location.hash).open
+    ) {
       // Clear hash when closing
       history.replaceState(null, "", window.location.pathname + window.location.search);
     }
@@ -78,7 +99,12 @@ export function Booking({ services }: { services: Service[] }) {
           </p>
         </DialogHeader>
         <div className="flex-1 overflow-hidden flex flex-col">
-          <BookingFlow services={services} onDone={() => handleOpenChange(false)} />
+          <BookingFlow
+            key={initialBarber ?? "all"}
+            services={services}
+            initialBarber={initialBarber}
+            onDone={() => handleOpenChange(false)}
+          />
         </div>
       </DialogContent>
     </Dialog>
@@ -87,12 +113,16 @@ export function Booking({ services }: { services: Service[] }) {
 
 function BookingFlow({
   services,
+  initialBarber,
   onDone,
 }: {
   services: Service[];
+  initialBarber: BarberId | null;
   onDone: () => void;
 }) {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(initialBarber ? 2 : 1);
+  const [barberId, setBarberId] = useState<BarberId | null>(initialBarber);
+  const barber = barberId ? getBarber(barberId) : undefined;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   // First selected = primary serviceId
   const serviceId = selectedIds[0] || null;
@@ -143,27 +173,40 @@ function BookingFlow({
   }, []);
 
   useEffect(() => {
-    if (!date) return;
+    if (!date || !barberId) return;
     setLoadingSlots(true);
     const dateStr = format(date, "yyyy-MM-dd");
     const dur = totalDuration > 0 ? totalDuration : 30;
-    fetch(`/api/availability?date=${dateStr}&duration=${dur}`)
+    const qs = new URLSearchParams({
+      date: dateStr,
+      duration: String(dur),
+      barber: barberId,
+    });
+    fetch(`/api/availability?${qs}`)
       .then((r) => r.json())
       .then((data) => setAvailableSlots(data.available || []))
       .catch(() => setAvailableSlots([]))
       .finally(() => setLoadingSlots(false));
-  }, [date, totalDuration]);
+  }, [date, totalDuration, barberId]);
+
+  const chooseBarber = (id: BarberId) => {
+    if (id === barberId) return;
+    setBarberId(id);
+    // Saatler berbere göre değişir; seçili saat geçersiz kalmasın
+    setTime(null);
+  };
 
   const canNext = () => {
-    if (step === 1) return !!serviceId;
-    if (step === 2) return !!date && !!time;
-    if (step === 3)
+    if (step === 1) return !!barberId;
+    if (step === 2) return !!serviceId;
+    if (step === 3) return !!date && !!time;
+    if (step === 4)
       return name.trim().length >= 2 && phone.trim().length >= 7;
     return true;
   };
 
   const handleSubmit = async () => {
-    if (!serviceId || !date || !time) return;
+    if (!barberId || !serviceId || !date || !time) return;
     setSubmitting(true);
     setError(null);
     const [h, m] = time.split(":").map(Number);
@@ -175,6 +218,7 @@ function BookingFlow({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          barber: barberId,
           serviceId,
           extraServiceIds: extraServiceIds,
           date: dt.toISOString(),
@@ -198,6 +242,7 @@ function BookingFlow({
 
   const reset = () => {
     setStep(1);
+    setBarberId(null);
     setServiceId(null);
     setDate(null);
     setTime(null);
@@ -209,7 +254,7 @@ function BookingFlow({
     setError(null);
   };
 
-  if (done && selectedService && date && time) {
+  if (done && selectedService && barber && date && time) {
     return (
       <div className="px-6 pb-6 pt-2 overflow-y-auto">
         <div className="text-center py-6">
@@ -222,7 +267,11 @@ function BookingFlow({
           <p className="text-sm text-muted-foreground mb-6">
             Sayın <span className="text-foreground">{name}</span>, randevunuz için teşekkür ederiz.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-left mb-6">
+            <Card className="p-3">
+              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Berber</div>
+              <div className="text-sm font-medium mt-1">{barber.name}</div>
+            </Card>
             <Card className="p-3">
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Hizmet{selectedServices.length > 1 ? `ler (${selectedServices.length})` : ""}
@@ -253,7 +302,7 @@ function BookingFlow({
     <>
       <Card className="m-0 rounded-none border-0 overflow-hidden flex-1 flex flex-col">
           {/* Steps */}
-          <div className="grid grid-cols-4 border-b border-border/60 bg-secondary/30">
+          <div className="grid grid-cols-5 border-b border-border/60 bg-secondary/30">
             {STEPS.map((s) => (
               <div
                 key={s.id}
@@ -282,8 +331,59 @@ function BookingFlow({
           </div>
 
           <div className="p-6 md:p-8 flex-1 overflow-y-auto">
-            {/* Step 1: Service (multi-select) */}
+            {/* Step 1: Barber */}
             {step === 1 && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+                  <Scissors className="h-4 w-4 text-gold" />
+                  Hangi berberden randevu almak istiyorsun?
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {BARBERS.map((b) => {
+                    const checked = barberId === b.id;
+                    return (
+                      <button
+                        key={b.id}
+                        onClick={() => chooseBarber(b.id)}
+                        className={cn(
+                          "w-full text-left p-5 rounded-lg border transition-all flex items-center gap-4",
+                          checked
+                            ? "border-gold bg-gold/5 shadow-lg shadow-gold/10"
+                            : "border-border/60 hover:border-gold/40 hover:bg-secondary/30"
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "h-11 w-11 rounded-full border flex items-center justify-center shrink-0 transition-all",
+                            checked
+                              ? "bg-gold border-gold text-black"
+                              : "border-gold/30 text-gold"
+                          )}
+                        >
+                          {checked ? (
+                            <Check className="h-5 w-5 stroke-[3]" />
+                          ) : (
+                            <User className="h-5 w-5" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-display text-lg font-bold">
+                            {b.name}
+                          </div>
+                          <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 tabular-nums">
+                            <Clock className="h-3 w-3" />
+                            Pzt — Cmt · {b.open} — {b.close}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Step 2: Service (multi-select) */}
+            {step === 2 && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 text-sm mb-4">
                   <div className="flex items-center gap-2 text-muted-foreground">
@@ -363,9 +463,20 @@ function BookingFlow({
               </div>
             )}
 
-            {/* Step 2: Date & Time */}
-            {step === 2 && (
+            {/* Step 3: Date & Time */}
+            {step === 3 && (
               <div className="space-y-6">
+                {barber && (
+                  <div className="flex items-center justify-between gap-3 rounded-md border border-gold/30 bg-gold/5 px-4 py-2.5 text-sm">
+                    <span className="flex items-center gap-2">
+                      <Scissors className="h-4 w-4 text-gold" />
+                      <span className="font-medium">{barber.name}</span>
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {barber.open} — {barber.close}
+                    </span>
+                  </div>
+                )}
                 <div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
                     <CalendarIcon className="h-4 w-4 text-gold" />
@@ -460,8 +571,8 @@ function BookingFlow({
               </div>
             )}
 
-            {/* Step 3: Customer info */}
-            {step === 3 && (
+            {/* Step 4: Customer info */}
+            {step === 4 && (
               <div className="space-y-5 max-w-md mx-auto">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
                   <User className="h-4 w-4 text-gold" />
@@ -526,8 +637,8 @@ function BookingFlow({
               </div>
             )}
 
-            {/* Step 4: Confirm */}
-            {step === 4 && selectedService && date && time && (
+            {/* Step 5: Confirm */}
+            {step === 5 && selectedService && barber && date && time && (
               <div className="space-y-5 max-w-md mx-auto">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
                   <Check className="h-4 w-4 text-gold" />
@@ -560,6 +671,9 @@ function BookingFlow({
                     </div>
 
                     <div className="border-t border-gold/20 pt-3 grid grid-cols-2 gap-y-2">
+                      <div className="text-muted-foreground">Berber</div>
+                      <div className="text-right font-medium">{barber.name}</div>
+
                       <div className="text-muted-foreground">Tarih</div>
                       <div className="text-right font-medium">
                         {format(date, "d MMMM yyyy", { locale: tr })}
@@ -616,13 +730,13 @@ function BookingFlow({
               <ChevronLeft className="h-4 w-4 mr-1" />
               Geri
             </Button>
-            {canNext() && step < 4 && (
+            {canNext() && step < LAST_STEP && (
               <span className="hidden sm:flex text-xs text-gold/80 items-center gap-1 animate-pulse">
                 <ChevronRight className="h-3 w-3" />
                 Devam etmek için tıkla
               </span>
             )}
-            {step < 4 ? (
+            {step < LAST_STEP ? (
               <Button
                 variant="gold"
                 disabled={!canNext()}

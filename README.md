@@ -16,12 +16,13 @@ Premium dark theme berber web sitesi + online randevu sistemi + admin paneli.
 ## Özellikler
 
 ### Public site (`/`)
+- İki berber: Eren Malçok (10:00–20:00) ve Oğulcan Ateş (20:00–23:30); müşteri önce berberi seçer, saatler berbere göre gelir (`src/lib/barbers.ts`)
 - Dark theme premium UI
 - Hero, hizmetler (12 hizmet), hakkımda, galeri, yorumlar, çalışma saatleri, harita, FAQ
 - Online randevu — popup tabanlı (#randevu hash ile auto-open, QR'a uygun)
 - Çoklu hizmet seçimi (saç + ağda + kaş gibi kombine)
 - Sticky toplam (fiyat + süre)
-- Çakışma kontrolü (30 dk pencere)
+- Çakışma kontrolü berber bazında (aynı saatte iki berber ayrı randevu alabilir)
 - Cookie banner + KVKK/Çerez/Kullanım/İptal sayfaları
 
 ### Admin (`/admin`)

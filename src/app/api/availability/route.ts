@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { SHOP_CLOSE, SHOP_OPEN } from "@/lib/booking";
+import { DEFAULT_BARBER, getBarber, parseBarberId } from "@/lib/barbers";
 import {
   computeAppointmentDurationMin,
   parseExtraServiceIds,
@@ -26,6 +26,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Geçersiz tarih." }, { status: 400 });
   }
 
+  // Berber parametresi yoksa (eski istemci) varsayılan berber; geçersizse 400
+  const barberParam = req.nextUrl.searchParams.get("barber");
+  const barberId =
+    barberParam === null ? DEFAULT_BARBER : parseBarberId(barberParam);
+  const barber = barberId ? getBarber(barberId) : undefined;
+  if (!barber) {
+    return NextResponse.json({ error: "Geçersiz berber." }, { status: 400 });
+  }
+
   const durationParam = Number(req.nextUrl.searchParams.get("duration"));
   const newDuration =
     Number.isFinite(durationParam) && durationParam > 0
@@ -41,17 +50,24 @@ export async function GET(req: NextRequest) {
   const [appts, blocks] = await Promise.all([
     prisma.appointment.findMany({
       where: {
+        barber: barber.id,
         date: { gte: start, lte: end },
         status: { in: ["pending", "confirmed"] },
       },
       include: { service: { select: { durationMin: true } } },
     }),
+    // Bütün dükkânı kapatan (barber boş) ve sadece bu berbere ait molalar
     prisma.blockedSlot.findMany({
       where: {
-        OR: [
-          { startAt: { gte: start, lte: end } },
-          { endAt: { gte: start, lte: end } },
-          { AND: [{ startAt: { lte: start } }, { endAt: { gte: end } }] },
+        AND: [
+          { OR: [{ barber: null }, { barber: barber.id }] },
+          {
+            OR: [
+              { startAt: { gte: start, lte: end } },
+              { endAt: { gte: start, lte: end } },
+              { AND: [{ startAt: { lte: start } }, { endAt: { gte: end } }] },
+            ],
+          },
         ],
       },
     }),
@@ -75,15 +91,15 @@ export async function GET(req: NextRequest) {
     extraServices.map((s) => [s.id, s.durationMin])
   );
 
-  // Gün için açılış/kapanış zamanları
+  // Gün için bu berberin açılış/kapanış zamanları
   const openAt = (() => {
-    const [oh, om] = SHOP_OPEN.split(":").map(Number);
+    const [oh, om] = barber.open.split(":").map(Number);
     const d = new Date(start);
     d.setHours(oh, om, 0, 0);
     return d.getTime();
   })();
   const closeAt = (() => {
-    const [ch, cm] = SHOP_CLOSE.split(":").map(Number);
+    const [ch, cm] = barber.close.split(":").map(Number);
     const d = new Date(start);
     d.setHours(ch, cm, 0, 0);
     return d.getTime();

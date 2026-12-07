@@ -2,6 +2,7 @@ import { Clock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "./section-heading";
 import { siteConfig } from "@/lib/site-config";
+import { BARBERS } from "@/lib/barbers";
 
 export function WorkingHours() {
   const today = new Date().getDay();
@@ -57,7 +58,20 @@ export function WorkingHours() {
               );
             })}
           </div>
-          <div className="mt-2 px-6 py-4 bg-secondary/30 border-t border-border/60 flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="mt-2 px-6 py-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {BARBERS.map((b) => (
+              <div
+                key={b.id}
+                className="flex items-center justify-between gap-3 text-sm"
+              >
+                <span className="font-medium">{b.name}</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {b.open} — {b.close}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="px-6 py-4 bg-secondary/30 border-t border-border/60 flex items-center gap-3 text-xs text-muted-foreground">
             <Clock className="h-4 w-4 text-gold" />
             Online randevu sistemi 7/24 açık. Randevunuzu hemen alabilirsiniz.
           </div>

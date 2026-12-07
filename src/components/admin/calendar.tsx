@@ -28,12 +28,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn, formatPrice } from "@/lib/utils";
+import { barberName } from "@/lib/barbers";
 
 type Appointment = {
   id: string;
   customerName: string;
   phone: string;
   date: Date | string;
+  barber: string;
   status: string;
   service: { name: string; durationMin: number; price: number };
 };
@@ -296,7 +298,9 @@ export function CalendarView({
                     <div className="font-medium truncate group-hover:text-gold transition-colors">
                       {a.customerName}
                     </div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-2">
+                    <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
+                      <span className="text-gold/80">{barberName(a.barber)}</span>
+                      <span>·</span>
                       <span>{a.service.name}</span>
                       <span>·</span>
                       <span>{a.service.durationMin} dk</span>

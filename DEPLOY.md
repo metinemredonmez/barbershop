@@ -38,7 +38,22 @@ Randevu bildirimi sadece admin panelinde bildirimi açılmış cihaza gider. Mü
 
 Panel `randevu.ogulcanates.com` üzerinden değil, `ogulcanates.com` üzerinden açılmalı (OneSignal bu alan adına kayıtlı). `ADMIN_SESSION_SECRET` değiştirilirse bildirim telefonda yeniden açılmalı.
 
-SMS (Netgsm/Twilio ayarlıysa) sadece sabit numaraya, **+90 552 117 01 61**'e gider; müşterilere SMS gönderilmez.
+SMS (Netgsm/Twilio ayarlıysa) sadece randevunun berberine gider; müşterilere SMS gönderilmez:
+
+- Oğulcan'a alınan randevular → **+90 552 117 01 61**
+- Eren'e alınan randevular → sunucudaki `.env` dosyasında `EREN_NOTIFY_PHONE` ile verilen numara (boşsa SMS gitmez)
+
+Push bildirimi her iki berberin randevuları için de admin panelinde bildirimi açılmış cihaza gider; başlıkta berberin adı yazar.
+
+## İki berber (Eren / Oğulcan)
+
+Randevu saatleri `src/lib/barbers.ts` dosyasında: Eren Malçok 10:00–20:00, Oğulcan Ateş 20:00–23:30 (Pazar kapalı). Müşteri randevu penceresinde önce berberi seçer; sadece o berberin boş saatleri görünür. Berbere özel bağlantı: `https://ogulcanates.com/#randevu-eren`.
+
+Bu sürümle gelen `add_barber` migration'ı mevcut bütün randevuları Oğulcan'a atar; gerekirse admin panelinden randevuyu açıp berberini değiştir. İlk deploy'dan önce sunucudaki `.env` dosyasına Eren'in numarasını ekle:
+
+```bash
+EREN_NOTIFY_PHONE="+905..."
+```
 
 ## Deploy komutları
 

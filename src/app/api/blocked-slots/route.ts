@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdmin } from "@/lib/auth";
 import { readJsonBody } from "@/lib/http";
+import { parseBarberId } from "@/lib/barbers";
 
 // GET — public, müsaitlik için kullanılır.
 // ?date=YYYY-MM-DD verilirse sadece o güne ait kayıtlar döner.
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
     const list = await prisma.blockedSlot.findMany({
       // Mola/izin açıklaması (reason) özel bilgi olabilir — sadece admin görür
       ...(!admin && {
-        select: { id: true, startAt: true, endAt: true, type: true },
+        select: { id: true, startAt: true, endAt: true, type: true, barber: true },
       }),
       where: {
         OR: [
@@ -76,11 +77,21 @@ export async function POST(req: NextRequest) {
 
     const validType = type === "off" ? "off" : "break";
 
+    // Boş/null = bütün dükkân; aksi halde sabit listedeki bir berber
+    let barber: string | null = null;
+    if (body.barber !== undefined && body.barber !== null && body.barber !== "") {
+      barber = parseBarberId(body.barber);
+      if (!barber) {
+        return NextResponse.json({ error: "Geçersiz berber." }, { status: 400 });
+      }
+    }
+
     const slot = await prisma.blockedSlot.create({
       data: {
         startAt: start,
         endAt: end,
         type: validType,
+        barber,
         reason:
           typeof reason === "string" && reason.trim()
             ? reason.trim().slice(0, 200)
