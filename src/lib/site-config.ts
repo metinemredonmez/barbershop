@@ -1,3 +1,8 @@
+import { SHOP_CLOSE, SHOP_OPEN } from "@/lib/barbers";
+
+// Dükkânın genel saatleri; berber bazında saatler src/lib/barbers.ts
+export const SHOP_HOURS = `${SHOP_OPEN} — ${SHOP_CLOSE}`;
+
 export const siteConfig = {
   name: process.env.NEXT_PUBLIC_BARBER_NAME || "Oğulcan Ateş",
   brand: process.env.NEXT_PUBLIC_BARBER_BRAND || "OĞULCAN ATEŞ",
@@ -13,12 +18,12 @@ export const siteConfig = {
     process.env.NEXT_PUBLIC_BARBER_MAP ||
     "https://www.google.com/maps?q=Feyzullah+Mah.+Maltepe+%C4%B0stanbul&output=embed",
   workingHours: [
-    { day: "Pazartesi", hours: "09:30 — 21:00" },
-    { day: "Salı", hours: "09:30 — 21:00" },
-    { day: "Çarşamba", hours: "09:30 — 21:00" },
-    { day: "Perşembe", hours: "09:30 — 21:00" },
-    { day: "Cuma", hours: "09:30 — 21:00" },
-    { day: "Cumartesi", hours: "09:30 — 21:00" },
+    { day: "Pazartesi", hours: SHOP_HOURS },
+    { day: "Salı", hours: SHOP_HOURS },
+    { day: "Çarşamba", hours: SHOP_HOURS },
+    { day: "Perşembe", hours: SHOP_HOURS },
+    { day: "Cuma", hours: SHOP_HOURS },
+    { day: "Cumartesi", hours: SHOP_HOURS },
     { day: "Pazar", hours: "Kapalı", closed: true },
   ],
   stats: [

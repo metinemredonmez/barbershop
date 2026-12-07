@@ -39,6 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { siteConfig } from "@/lib/site-config";
+import { BARBERS, barberName } from "@/lib/barbers";
 import { cn, formatPrice, getAppointmentTotals } from "@/lib/utils";
 import { CalendarView } from "./calendar";
 import { CreateAppointmentButton } from "./create-appointment";
@@ -53,6 +54,7 @@ type Appointment = {
   email: string | null;
   note: string | null;
   date: Date | string;
+  barber: string;
   status: string;
   createdAt: Date | string;
   extraServices: string | null;
@@ -110,6 +112,7 @@ export function AdminDashboard({
   const [, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [barberFilter, setBarberFilter] = useState<string>("all");
   const [confirmDelete, setConfirmDelete] = useState<Appointment | null>(null);
   const [editing, setEditing] = useState<Appointment | null>(null);
 
@@ -156,8 +159,17 @@ export function AdminDashboard({
     };
   }, [appointments, servicesById]);
 
+  // Berber filtresi takvime ve tabloya birlikte uygulanır
+  const byBarber = useMemo(
+    () =>
+      barberFilter === "all"
+        ? appointments
+        : appointments.filter((a) => a.barber === barberFilter),
+    [appointments, barberFilter]
+  );
+
   const filtered = useMemo(() => {
-    return appointments.filter((a) => {
+    return byBarber.filter((a) => {
       if (statusFilter !== "all" && a.status !== statusFilter) return false;
       if (search) {
         const q = search.toLowerCase();
@@ -169,7 +181,7 @@ export function AdminDashboard({
       }
       return true;
     });
-  }, [appointments, statusFilter, search]);
+  }, [byBarber, statusFilter, search]);
 
   const updateStatus = (id: string, status: string) => {
     startTransition(async () => {
@@ -254,7 +266,7 @@ export function AdminDashboard({
         </section>
 
         {/* Calendar */}
-        <CalendarView appointments={appointments} onJump={openEdit} />
+        <CalendarView appointments={byBarber} onJump={openEdit} />
 
         {/* Filters */}
         <section>
@@ -263,8 +275,8 @@ export function AdminDashboard({
               <h2 className="font-display text-2xl font-bold">Randevular</h2>
               <CreateAppointmentButton services={services} />
             </div>
-            <div className="flex gap-2 flex-1 sm:flex-initial sm:max-w-md">
-              <div className="relative flex-1">
+            <div className="flex flex-wrap gap-2 flex-1 sm:flex-initial sm:max-w-xl">
+              <div className="relative flex-1 min-w-[180px]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="İsim, telefon, hizmet..."
@@ -273,6 +285,20 @@ export function AdminDashboard({
                   className="pl-9"
                 />
               </div>
+              <Select value={barberFilter} onValueChange={setBarberFilter}>
+                <SelectTrigger className="w-[180px]">
+                  <Scissors className="h-4 w-4 mr-1" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tüm berberler</SelectItem>
+                  {BARBERS.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-[140px]">
                   <Filter className="h-4 w-4 mr-1" />
@@ -307,6 +333,9 @@ export function AdminDashboard({
                         Hizmet
                       </th>
                       <th className="py-3 px-4 font-medium">Tarih</th>
+                      <th className="py-3 px-4 font-medium hidden sm:table-cell">
+                        Berber
+                      </th>
                       <th className="py-3 px-4 font-medium hidden lg:table-cell">
                         Ücret
                       </th>
@@ -367,6 +396,12 @@ export function AdminDashboard({
                               {format(d, "HH:mm")} ·{" "}
                               {format(d, "d MMM yyyy", { locale: tr })}
                             </div>
+                            <div className="text-xs text-gold/80 sm:hidden">
+                              {barberName(a.barber)}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 hidden sm:table-cell whitespace-nowrap">
+                            {barberName(a.barber)}
                           </td>
                           <td className="py-3 px-4 hidden lg:table-cell text-gold font-display font-bold">
                             {formatPrice(totals.total)}

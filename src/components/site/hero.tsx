@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Scissors, Star, MapPin } from "lucide-react";
-import { siteConfig } from "@/lib/site-config";
+import { SHOP_HOURS, siteConfig } from "@/lib/site-config";
 
 export function Hero() {
   return (
@@ -83,7 +83,7 @@ export function Hero() {
               <div className="text-xs uppercase tracking-widest text-gold/80 mb-1">
                 Çalışma Saatleri
               </div>
-              <div className="text-sm font-medium">Pzt — Cmt · 09:30 — 21:00</div>
+              <div className="text-sm font-medium">Pzt — Cmt · {SHOP_HOURS}</div>
             </div>
           </div>
         </div>

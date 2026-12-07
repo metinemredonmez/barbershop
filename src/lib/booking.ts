@@ -1,8 +1,9 @@
 // Randevu kuralları ve girdi doğrulama — public form ve admin API'leri ortak kullanır.
 // Saatler sunucunun yerel saat dilimine göredir (availability ile aynı).
+// Berberlerin çalışma saatleri: src/lib/barbers.ts
 
-export const SHOP_OPEN = "09:30";
-export const SHOP_CLOSE = "21:00"; // randevu bu saatten sonra bitmemeli
+import type { Barber } from "@/lib/barbers";
+
 export const CLOSED_WEEKDAYS = [0]; // Pazar
 export const MAX_ADVANCE_DAYS = 30;
 export const MAX_ACTIVE_PER_PHONE = 3;
@@ -23,8 +24,13 @@ export function atTime(day: Date, hm: string): number {
   return d.getTime();
 }
 
-// Public randevu için zaman kontrolü; hata mesajı veya null döner.
-export function checkPublicSlot(start: Date, durationMin: number): string | null {
+// Public randevu için zaman kontrolü (seçilen berberin saatlerine göre);
+// hata mesajı veya null döner.
+export function checkPublicSlot(
+  start: Date,
+  durationMin: number,
+  barber: Barber
+): string | null {
   const now = Date.now();
   const s = start.getTime();
   if (s < now) return "Geçmiş bir tarihe randevu alamazsınız.";
@@ -35,8 +41,8 @@ export function checkPublicSlot(start: Date, durationMin: number): string | null
     return "Bu gün kapalıyız, lütfen başka bir gün seçin.";
   }
   const end = s + durationMin * 60 * 1000;
-  if (s < atTime(start, SHOP_OPEN) || end > atTime(start, SHOP_CLOSE)) {
-    return "Seçilen saat çalışma saatleri dışında.";
+  if (s < atTime(start, barber.open) || end > atTime(start, barber.close)) {
+    return `${barber.name} için randevu saatleri ${barber.open}–${barber.close} arasıdır.`;
   }
   return null;
 }

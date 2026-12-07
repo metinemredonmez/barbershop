@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { BARBERS, SHOP_CLOSE, SHOP_OPEN, barberName } from "@/lib/barbers";
 
 type BlockedSlot = {
   id: string;
@@ -24,15 +25,23 @@ type BlockedSlot = {
   endAt: string | Date;
   type: string;
   reason: string | null;
+  barber: string | null;
 };
 
-const TIME_SLOTS = [
-  "09:30", "10:00", "10:30", "11:00", "11:30",
-  "12:00", "12:30", "13:00", "13:30", "14:00",
-  "14:30", "15:00", "15:30", "16:00", "16:30",
-  "17:00", "17:30", "18:00", "18:30", "19:00",
-  "19:30", "20:00", "20:30", "21:00",
-];
+// Dükkânın açılışından kapanışına 30 dk aralıklı saatler
+const TIME_SLOTS = (() => {
+  const toMin = (hm: string) => {
+    const [h, m] = hm.split(":").map(Number);
+    return h * 60 + m;
+  };
+  const list: string[] = [];
+  for (let t = toMin(SHOP_OPEN); t <= toMin(SHOP_CLOSE); t += 30) {
+    const h = String(Math.floor(t / 60)).padStart(2, "0");
+    const m = String(t % 60).padStart(2, "0");
+    list.push(`${h}:${m}`);
+  }
+  return list;
+})();
 
 function todayInputValue() {
   const d = new Date();
@@ -51,6 +60,7 @@ export function BlockedSlotsCard() {
   const [startTime, setStartTime] = useState<string>("13:00");
   const [endTime, setEndTime] = useState<string>("14:00");
   const [type, setType] = useState<"break" | "off">("break");
+  const [barber, setBarber] = useState<string>("all");
   const [reason, setReason] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [allDay, setAllDay] = useState(false);
@@ -101,6 +111,7 @@ export function BlockedSlotsCard() {
           startAt: startAt.toISOString(),
           endAt: endAt.toISOString(),
           type: allDay ? "off" : type,
+          barber: barber === "all" ? null : barber,
           reason: reason.trim() || null,
         }),
       });
@@ -223,6 +234,20 @@ export function BlockedSlotsCard() {
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <Select value={barber} onValueChange={setBarber}>
+            <SelectTrigger className="w-full sm:w-[190px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tüm dükkân</SelectItem>
+              {BARBERS.map((b) => (
+                <SelectItem key={b.id} value={b.id}>
+                  Sadece {b.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none">
             <input
               type="checkbox"
@@ -232,6 +257,7 @@ export function BlockedSlotsCard() {
             />
             Tüm günü kapat (off)
           </label>
+          </div>
           <div className="flex items-center gap-3">
             {error && (
               <span className="text-xs text-red-400">{error}</span>
@@ -292,6 +318,9 @@ export function BlockedSlotsCard() {
                           variant={s.type === "off" ? "danger" : "warning"}
                         >
                           {s.type === "off" ? "Kapalı" : "Mola"}
+                        </Badge>
+                        <Badge variant="secondary">
+                          {s.barber ? barberName(s.barber) : "Tüm dükkân"}
                         </Badge>
                       </div>
                       {s.reason && (

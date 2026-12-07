@@ -29,6 +29,8 @@ model Appointment {
   service       Service  @relation(fields: [serviceId], references: [id])
   extraServices String?  // JSON array of additional service IDs e.g. ["id1","id2"]
   date          DateTime
+  // Berber kimliği (src/lib/barbers.ts): "eren" | "ogulcan"
+  barber        String   @default("ogulcan")
   status        String   @default("pending")
   note          String?
   createdAt     DateTime @default(now())
@@ -36,6 +38,7 @@ model Appointment {
 
   @@index([date])
   @@index([status])
+  @@index([barber, date])
 }
 
 model BlockedSlot {
@@ -46,6 +49,8 @@ model BlockedSlot {
   // "break" (mola) or "off" (kapalı/izin) — purely informational
   type      String   @default("break")
   reason    String?
+  // Boşsa bütün dükkân kapalı; doluysa sadece o berber ("eren" | "ogulcan")
+  barber    String?
   createdAt DateTime @default(now())
 
   @@index([startAt])

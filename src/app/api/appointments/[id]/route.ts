@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { isAdmin } from "@/lib/auth";
 import { readJsonBody } from "@/lib/http";
+import { parseBarberId } from "@/lib/barbers";
 import {
   ALLOWED_STATUSES,
   sanitizeExtraIds,
@@ -42,6 +43,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
   const data: Record<string, unknown> = { ...fields.data };
   if (typeof body.serviceId === "string") data.serviceId = body.serviceId;
+
+  let newBarber: string | null = null;
+  if (body.barber !== undefined) {
+    newBarber = parseBarberId(body.barber);
+    if (!newBarber) {
+      return NextResponse.json({ error: "Geçersiz berber." }, { status: 400 });
+    }
+    data.barber = newBarber;
+  }
   if (body.status) data.status = body.status;
 
   let extrasInput: string[] | null = null;
@@ -73,9 +83,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const dateChanged = !!newDate;
   const serviceChanged = typeof body.serviceId === "string";
   const extrasChanged = Array.isArray(body.extraServiceIds);
+  const barberChanged = !!newBarber;
 
   return withBookingLock(async () => {
-    if (dateChanged || serviceChanged || extrasChanged) {
+    if (dateChanged || serviceChanged || extrasChanged || barberChanged) {
       const current = await prisma.appointment.findUnique({
         where: { id },
         include: { service: true },
@@ -88,6 +99,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       }
 
       const effectiveDate = newDate ?? current.date;
+      const effectiveBarber = newBarber ?? current.barber;
       const effectiveServiceId = serviceChanged
         ? (body.serviceId as string)
         : current.serviceId;
@@ -120,7 +132,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const newStart = effectiveDate.getTime();
       const newEnd = newStart + newDur * 60 * 1000;
 
-      // Aynı günün diğer randevularını çek
+      // Aynı berberin aynı gündeki diğer randevularını çek
       const dayStart = new Date(effectiveDate);
       dayStart.setHours(0, 0, 0, 0);
       const dayEnd = new Date(effectiveDate);
@@ -128,6 +140,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const others = await prisma.appointment.findMany({
         where: {
           id: { not: id },
+          barber: effectiveBarber,
           date: { gte: dayStart, lte: dayEnd },
           status: { in: ["pending", "confirmed"] },
         },

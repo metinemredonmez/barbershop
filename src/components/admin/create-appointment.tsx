@@ -22,6 +22,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { BARBERS, DEFAULT_BARBER } from "@/lib/barbers";
 
 type Service = {
   id: string;
@@ -40,6 +41,7 @@ export function CreateAppointmentButton({ services }: { services: Service[] }) {
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [serviceId, setServiceId] = useState("");
+  const [barber, setBarber] = useState<string>(DEFAULT_BARBER);
   const [date, setDate] = useState(today);
   const [time, setTime] = useState("");
   const [note, setNote] = useState("");
@@ -53,7 +55,8 @@ export function CreateAppointmentButton({ services }: { services: Service[] }) {
     setLoadingSlots(true);
     const svc = services.find((s) => s.id === serviceId);
     const dur = svc?.durationMin || 30;
-    fetch(`/api/availability?date=${date}&duration=${dur}`)
+    const qs = new URLSearchParams({ date, duration: String(dur), barber });
+    fetch(`/api/availability?${qs}`)
       .then((r) => r.json())
       .then((data) => {
         const list: string[] = data.available || [];
@@ -64,12 +67,13 @@ export function CreateAppointmentButton({ services }: { services: Service[] }) {
       .catch(() => setAvailableSlots([]))
       .finally(() => setLoadingSlots(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, date, serviceId, services]);
+  }, [open, date, serviceId, services, barber]);
 
   const reset = () => {
     setCustomerName("");
     setPhone("");
     setServiceId("");
+    setBarber(DEFAULT_BARBER);
     setDate(today);
     setTime("");
     setNote("");
@@ -97,6 +101,7 @@ export function CreateAppointmentButton({ services }: { services: Service[] }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          barber,
           serviceId,
           date: dt.toISOString(),
           customerName: customerName.trim(),
@@ -152,6 +157,21 @@ export function CreateAppointmentButton({ services }: { services: Service[] }) {
                 onChange={(e) => setPhone(e.target.value)}
                 inputMode="tel"
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Berber *</Label>
+              <Select value={barber} onValueChange={setBarber}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BARBERS.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.name} · {b.open}–{b.close}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Hizmet *</Label>

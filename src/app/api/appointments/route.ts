@@ -4,6 +4,7 @@ import { isAdmin } from "@/lib/auth";
 import { clientIp, rateLimit, readJsonBody } from "@/lib/http";
 import { notifyNewAppointment } from "@/lib/sms";
 import { pushNewAppointment } from "@/lib/push";
+import { DEFAULT_BARBER, getBarber, parseBarberId } from "@/lib/barbers";
 import {
   ALLOWED_STATUSES,
   MAX_ACTIVE_PER_PHONE,
@@ -48,6 +49,15 @@ export async function POST(req: NextRequest) {
         { error: "Eksik bilgi gönderildi." },
         { status: 400 }
       );
+    }
+
+    // Berber: sadece sabit listedeki değerler (INP-01). Alan yoksa eski
+    // istemcilerle uyum için varsayılan berber.
+    const barberId =
+      body.barber === undefined ? DEFAULT_BARBER : parseBarberId(body.barber);
+    const barber = barberId ? getBarber(barberId) : undefined;
+    if (!barber) {
+      return NextResponse.json({ error: "Geçersiz berber." }, { status: 400 });
     }
 
     const fields = validateCustomerFields(body);
@@ -106,7 +116,7 @@ export async function POST(req: NextRequest) {
 
     // Admin geçmişe / mesai dışına ekleyebilir; public sadece açık saatlere
     if (!admin) {
-      const slotError = checkPublicSlot(target, newDuration);
+      const slotError = checkPublicSlot(target, newDuration, barber);
       if (slotError) {
         return NextResponse.json({ error: slotError }, { status: 400 });
       }
@@ -121,7 +131,8 @@ export async function POST(req: NextRequest) {
     // Çakışma kontrolü + kayıt atomik olsun: aynı anda gelen iki istek aynı
     // saati alamasın.
     return await withBookingLock(async () => {
-      // Bu güne ait pending/confirmed randevuları çek, sürelerine göre overlap kontrolü yap
+      // Bu berberin bu güne ait pending/confirmed randevularını çek, sürelerine
+      // göre overlap kontrolü yap (diğer berberin randevusu bu saati kapatmaz)
       const dayStart = new Date(target);
       dayStart.setHours(0, 0, 0, 0);
       const dayEnd = new Date(target);
@@ -129,6 +140,7 @@ export async function POST(req: NextRequest) {
 
       const sameDay = await prisma.appointment.findMany({
         where: {
+          barber: barber.id,
           date: { gte: dayStart, lte: dayEnd },
           status: { in: ["pending", "confirmed"] },
         },
@@ -185,10 +197,12 @@ export async function POST(req: NextRequest) {
 
       // Mola / kapalı saat kontrolü — randevunun süresiyle birlikte herhangi
       // bir BlockedSlot aralığına denk düşüyorsa engelle.
+      // Boş barber = bütün dükkân kapalı; dolu = sadece o berber.
       const blocked = await prisma.blockedSlot.findFirst({
         where: {
           startAt: { lt: targetEnd },
           endAt: { gt: target },
+          OR: [{ barber: null }, { barber: barber.id }],
         },
       });
       if (blocked) {
@@ -239,6 +253,7 @@ export async function POST(req: NextRequest) {
           serviceId,
           extraServices: extras.length > 0 ? JSON.stringify(extras) : null,
           date: target,
+          barber: barber.id,
           customerName: customer.customerName,
           phone: customer.phone,
           email: customer.email ?? null,

@@ -29,6 +29,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { BARBERS, DEFAULT_BARBER } from "@/lib/barbers";
 
 type Service = { id: string; name: string; price: number; durationMin: number };
 
@@ -39,6 +40,7 @@ type Appointment = {
   email: string | null;
   note: string | null;
   date: Date | string;
+  barber: string;
   status: string;
   service: { id: string; name: string; price: number; durationMin: number };
 };
@@ -70,6 +72,7 @@ export function EditAppointmentDialog({
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [serviceId, setServiceId] = useState("");
+  const [barber, setBarber] = useState<string>(DEFAULT_BARBER);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("10:00");
   const [status, setStatus] = useState("pending");
@@ -83,6 +86,7 @@ export function EditAppointmentDialog({
     setCustomerName(appointment.customerName);
     setPhone(appointment.phone);
     setServiceId(appointment.service.id);
+    setBarber(appointment.barber);
     setDate(format(d, "yyyy-MM-dd"));
     setTime(format(d, "HH:mm"));
     setStatus(appointment.status);
@@ -100,13 +104,16 @@ export function EditAppointmentDialog({
     setLoadingSlots(true);
     const svc = services.find((s) => s.id === serviceId);
     const dur = svc?.durationMin || appointment.service.durationMin || 30;
-    fetch(`/api/availability?date=${date}&duration=${dur}`)
+    const qs = new URLSearchParams({ date, duration: String(dur), barber });
+    fetch(`/api/availability?${qs}`)
       .then((r) => r.json())
       .then((data) => {
         const list: string[] = data.available || [];
-        // Aynı gün ve aynı saatteyse, kendi saatini de göster
+        // Aynı berber, aynı gün ve aynı saatteyse kendi saatini de göster
         const ownDate = new Date(appointment.date);
-        const sameDay = format(ownDate, "yyyy-MM-dd") === date;
+        const sameDay =
+          format(ownDate, "yyyy-MM-dd") === date &&
+          appointment.barber === barber;
         const ownTime = format(ownDate, "HH:mm");
         const merged = sameDay && !list.includes(ownTime)
           ? [...list, ownTime].sort()
@@ -116,7 +123,7 @@ export function EditAppointmentDialog({
       .catch(() => setAvailableSlots([]))
       .finally(() => setLoadingSlots(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, date, serviceId, appointment]);
+  }, [open, date, serviceId, appointment, barber]);
 
   if (!appointment) return null;
 
@@ -135,6 +142,7 @@ export function EditAppointmentDialog({
         body: JSON.stringify({
           customerName,
           phone,
+          barber,
           serviceId,
           date: dt.toISOString(),
           status,
@@ -239,6 +247,21 @@ export function EditAppointmentDialog({
                   onChange={(e) => setPhone(e.target.value)}
                   inputMode="tel"
                 />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Berber</Label>
+                <Select value={barber} onValueChange={setBarber}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BARBERS.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.name} · {b.open}–{b.close}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5">
                 <Label>Hizmet</Label>

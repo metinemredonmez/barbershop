@@ -5,12 +5,16 @@
 //   - SMS_PROVIDER=netgsm   → NETGSM_USERNAME, NETGSM_PASSWORD, NETGSM_HEADER
 //   - (boş/undefined)       → console.log (geliştirme için no-op)
 //
-// Bildirim hedefi sabit: sadece berberin numarası (BARBER_NOTIFY_PHONE).
+// Bildirim hedefi sabit: sadece randevunun ait olduğu berberin numarası.
+//   - ogulcan → BARBER_NOTIFY_PHONE (aşağıda)
+//   - eren    → EREN_NOTIFY_PHONE (sunucu .env'i; depo public olduğu için
+//               numara koda yazılmaz)
 // Müşterilere SMS gönderilmez — formdan girilen numaraya SMS atılabilseydi
 // başkalarının numarasına spam için kullanılabilirdi.
 
 import { format } from "date-fns";
 import { tr } from "date-fns/locale";
+import { barberName } from "@/lib/barbers";
 
 export type SendSmsArgs = {
   to: string;
@@ -20,6 +24,12 @@ export type SendSmsArgs = {
 type SmsResult = { ok: boolean; provider: string; error?: string };
 
 export const BARBER_NOTIFY_PHONE = "+905521170161";
+
+// Randevunun berberine göre SMS'in gideceği numara; tanımlı değilse null.
+export function notifyPhoneFor(barber: string): string | null {
+  if (barber === "eren") return process.env.EREN_NOTIFY_PHONE?.trim() || null;
+  return BARBER_NOTIFY_PHONE;
+}
 
 async function sendViaTwilio({ to, body }: SendSmsArgs): Promise<SmsResult> {
   const sid = process.env.TWILIO_ACCOUNT_SID;
@@ -98,6 +108,7 @@ export async function sendSms(args: SendSmsArgs): Promise<SmsResult> {
 }
 
 type AppointmentForSms = {
+  barber: string;
   customerName: string;
   phone: string;
   date: Date | string;
@@ -111,6 +122,11 @@ function fmtDate(d: Date | string) {
 
 export async function notifyNewAppointment(appt: AppointmentForSms) {
   const brand = process.env.NEXT_PUBLIC_BARBER_BRAND || "Berber";
-  const body = `${brand} - Yeni Randevu\n${appt.customerName}\nTel: ${appt.phone}\nHizmet: ${appt.service.name}\n${fmtDate(appt.date)}`;
-  return [await sendSms({ to: BARBER_NOTIFY_PHONE, body })];
+  const to = notifyPhoneFor(appt.barber);
+  if (!to) {
+    console.log("[sms:skip] bildirim numarası tanımlı değil:", appt.barber);
+    return [];
+  }
+  const body = `${brand} - Yeni Randevu\nBerber: ${barberName(appt.barber)}\n${appt.customerName}\nTel: ${appt.phone}\nHizmet: ${appt.service.name}\n${fmtDate(appt.date)}`;
+  return [await sendSms({ to, body })];
 }
